@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tahsin & Tajwid AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0f1115;
+            --bg-card: #181b21;
+            --gold: #d4af37;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --green: #10b981;
+            --red: #ef4444;
+            --border: #2a2f3a;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-main);
+            color: var(--text-main);
+            padding-bottom: 135px;
+            min-height: 100vh;
+        }
+        header {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 16px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        header h1 { font-size: 1.2rem; color: var(--gold); }
+        header p { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+        .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .form-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        select {
+            flex: 1;
+            background: var(--bg-main);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 12px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            outline: none;
+        }
+        .quran-display {
+            direction: rtl;
+            text-align: center;
+            font-family: 'Amiri Quran', serif;
+            font-size: 2rem;
+            line-height: 2.6;
+            padding: 18px 8px;
+            min-height: 110px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px 14px;
+        }
+        .word { padding: 2px 6px; border-radius: 8px; border-bottom: 2px solid transparent; }
+        .word.active { background: rgba(212, 175, 55, 0.15); border-bottom-color: var(--gold); color: var(--gold); }
+        .word.correct { color: var(--green); background: rgba(16, 185, 129, 0.1); }
+        .translation {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 8px;
+            border-top: 1px solid var(--border);
+            padding-top: 12px;
+        }
+        .eval-title { font-size: 0.85rem; color: var(--gold); font-weight: 700; margin-bottom: 8px; text-transform: uppercase; }
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            margin-bottom: 10px;
+        }
+        .status-badge.error { border-color: var(--red); color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+        .status-badge.ok { border-color: var(--green); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
+        .diag-box {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+        .transcript-box {
+            direction: rtl;
+            background: var(--bg-main);
+            padding: 12px;
+            border-radius: 10px;
+            font-family: 'Amiri Quran', serif;
+            font-size: 1.3rem;
+            min-height: 50px;
+            color: var(--text-muted);
+            text-align: right;
+            border: 1px dashed var(--border);
+        }
+        .tajwid-item {
+            background: rgba(212, 175, 55, 0.08);
+            border-left: 3px solid var(--gold);
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-top: 8px;
+            font-size: 0.85rem;
+        }
+        .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+        .score-box { background: var(--bg-main); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+        .score-box .val { font-size: 1.3rem; font-weight: 700; color: var(--gold); }
+        .score-box .lbl { font-size: 0.7rem; color: var(--text-muted); }
+        audio { width: 100%; margin-top: 10px; height: 36px; }
+        .controls {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(24, 27, 33, 0.97);
+            border-top: 1px solid var(--border);
+            padding: 12px 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-mic {
+            background: var(--gold);
+            color: #000;
+            border: none;
+            padding: 13px 20px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            flex: 1;
+            max-width: 220px;
+        }
+        .btn-mic.recording { background: var(--red); color: #fff; }
+        .btn-sub {
+            background: var(--bg-main);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 13px 14px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Tahsin & Tajwid AI</h1>
+        <p>Pelacakan Bacaan Al-Qur'an Real-Time</p>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <div class="form-group">
+                <select id="surahSelect"><option value="">Memuat daftar surat...</option></select>
+                <select id="ayahSelect" style="max-width: 115px;"><option value="0">Ayat 1</option></select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <select id="langSelect">
+                    <option value="ar-SA" selected>Speech AI: ar-SA</option>
+                    <option value="ar">Speech AI: ar</option>
+                    <option value="id-ID">Speech AI: id-ID</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card">
+            <div id="quranText" class="quran-display">Memuat ayat...</div>
+            <div id="ayahTranslation" class="translation"></div>
+        </div>
+
+        <div class="card">
+            <div class="eval-title">Evaluasi & Diagnostik Mic</div>
+            <div id="statusBadge" class="status-badge">Siap</div>
+            <div id="diagBox" class="diag-box">Memeriksa...</div>
+
+            <div class="score-grid">
+                <div class="score-box"><div class="val" id="scorePercent">0%</div><div class="lbl">Akurasi</div></div>
+                <div class="score-box"><div class="val" id="correctCount" style="color:var(--green)">0</div><div class="lbl">Benar</div></div>
+                <div class="score-box"><div class="val" id="totalWords">0</div><div class="lbl">Total Kata</div></div>
+            </div>
+
+            <div class="eval-title" style="margin-top:14px;">Transkrip AI Cloud</div>
+            <div id="transcriptBox" class="transcript-box">Menunggu input mikrofon...</div>
+
+            <audio id="testAudio" controls style="display:none;"></audio>
+        </div>
+
+        <div class="card">
+            <div class="eval-title">Deteksi Kaidah Tajwid Dasar</div>
+            <div id="tajwidTips">Pilih ayat untuk melihat panduan tajwid.</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-sub" id="btnReset" type="button">Ulangi</button>
+        <button class="btn-mic" id="btnMic" type="button">🎤 Mulai Baca</button>
+        <button class="btn-sub" id="btnTestMic" type="button">Tes Mic</button>
+    </div>
+
+    <script>
+        const surahSelect = document.getElementById('surahSelect');
+        const ayahSelect = document.getElementById('ayahSelect');
+        const langSelect = document.getElementById('langSelect');
+        const quranText = document.getElementById('quranText');
+        const ayahTranslation = document.getElementById('ayahTranslation');
+        const statusBadge = document.getElementById('statusBadge');
+        const diagBox = document.getElementById('diagBox');
+        const transcriptBox = document.getElementById('transcriptBox');
+        const tajwidTips = document.getElementById('tajwidTips');
+        const testAudio = document.getElementById('testAudio');
+        const btnMic = document.getElementById('btnMic');
+        const btnTestMic = document.getElementById('btnTestMic');
+        const btnReset = document.getElementById('btnReset');
+        const scorePercent = document.getElementById('scorePercent');
+        const correctCountEl = document.getElementById('correctCount');
+        const totalWordsEl = document.getElementById('totalWords');
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let currentAyahList = [], targetWords = [], normalizedWords = [], wordStates = [];
+        let recognition = null, isRecording = false, manualStop = false, restartTimer = null, accumulatedFinal = '';
+
+        function setStatus(msg, type = '') {
+            statusBadge.textContent = msg;
+            statusBadge.className = 'status-badge' + (type ? ` ${type}` : '');
+        }
+
+        function updateDiagnostics() {
+            const ua = navigator.userAgent;
+            const isWebView = /\bwv\b|FBAN|FBAV|Instagram|Line/i.test(ua);
+            const isChrome = /Chrome/i.test(ua) && !isWebView;
+            diagBox.innerHTML =
+                `Origin: <b>${location.protocol}//${location.host || 'local'}</b> | Secure: <b>${window.isSecureContext ? 'Ya' : 'Tidak'}</b><br>` +
+                `Browser: <b>${isWebView ? 'WebView/In-App (Blokir Mic!)' : (isChrome ? 'Chrome/Chromium' : 'Lainnya')}</b><br>` +
+                `SpeechAPI: <b>${SpeechRecognition ? 'Ada' : 'Tidak ada'}</b> | MediaRecorder: <b>${window.MediaRecorder ? 'Ada' : 'Tidak ada'}</b>`;
+        }
+
+        function normalizeArabic(text) {
+            return text
+                .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+                .replace(/[أإآٱ]/g, 'ا')
+                .replace(/ة/g, 'ه')
+                .replace(/ى/g, 'ي')
+                .replace(/[^\u0621-\u064A\s]/g, '')
+                .trim();
+        }
+
+        async function loadSurahList() {
+            try {
+                const res = await fetch('https://equran.id/api/v2/surat');
+                const json = await res.json();
+                surahSelect.innerHTML = '';
+                json.data.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.nomor;
+                    opt.textContent = `${s.nomor}. ${s.namaLatin} (${s.jumlahAyat} ayat)`;
+                    surahSelect.appendChild(opt);
+                });
+                loadSurahDetail(1);
+            } catch {
+                setStatus('Gagal memuat API Al-Qur\'an.', 'error');
+            }
+        }
+
+        async function loadSurahDetail(surahNumber) {
+            try {
+                quranText.innerHTML = 'Memuat ayat...';
+                const res = await fetch(`https://equran.id/api/v2/surat/${surahNumber}`);
+                const json = await res.json();
+                currentAyahList = json.data.ayat;
+                ayahSelect.innerHTML = '';
+                currentAyahList.forEach((a, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = idx;
+                    opt.textContent = `Ayat ${a.nomorAyat}`;
+                    ayahSelect.appendChild(opt);
+                });
+                renderAyah(0);
+            } catch {
+                setStatus('Gagal memuat detail surat.', 'error');
+            }
+        }
+
+        function renderAyah(index) {
+            const ayah = currentAyahList[index];
+            if (!ayah) return;
+            targetWords = ayah.teksArab.trim().split(/\s+/);
+            normalizedWords = targetWords.map(w => normalizeArabic(w));
+            wordStates = targetWords.map(() => 'pending');
+            accumulatedFinal = '';
+
+            quranText.innerHTML = '';
+            targetWords.forEach((word, i) => {
+                const span = document.createElement('span');
+                span.className = 'word' + (i === 0 ? ' active' : '');
+                span.id = `word-${i}`;
+                span.textContent = word;
+                quranText.appendChild(span);
+            });
+            ayahTranslation.textContent = `"${ayah.teksIndonesia}"`;
+            totalWordsEl.textContent = targetWords.length;
+            updateStats();
+            analyzeTajwid(ayah.teksArab);
+            transcriptBox.textContent = 'Menunggu input mikrofon...';
+            setStatus('Siap');
+        }
+
+        function analyzeTajwid(arabText) {
+            const tips = [];
+            if (/نّ|مّ/.test(arabText)) tips.push('<b>Ghunnah Musyaddadah:</b> Tahan dengung 2 harakat.');
+            if (/[قطبجد]ْ/.test(arabText)) tips.push('<b>Qalqalah:</b> Pantulkan huruf sukun dengan jelas.');
+            if (/نْ\s*[ينمو]/.test(arabText)) tips.push('<b>Idgham Bighunnah:</b> Leburkan dengan dengung.');
+            if (/نْ\s*[أهعحغخ]/.test(arabText)) tips.push('<b>Izhar Halqi:</b> Baca jelas tanpa dengung.');
+            if (/ا\s*ء|و\s*ء|ي\s*ء|ٓ/.test(arabText)) tips.push('<b>Mad:</b> Panjang 4–5 harakat.');
+            tajwidTips.innerHTML = tips.length
+                ? tips.map(t => `<div class="tajwid-item">${t}</div>`).join('')
+                : '<div class="tajwid-item">Fokus makharijul huruf dan Mad Thabi\'i.</div>';
+        }
+
+        function updateStats() {
+            const correct = wordStates.filter(s => s === 'correct').length;
+            correctCountEl.textContent = correct;
+            scorePercent.textContent = `${targetWords.length ? Math.round((correct / targetWords.length) * 100) : 0}%`;
+        }
+
+        function evaluateTranscript(spokenText) {
+            transcriptBox.textContent = spokenText || '...';
+            const spokenWords = normalizeArabic(spokenText).split(/\s+/).filter(Boolean);
+            let lastMatched = -1;
+            normalizedWords.forEach((target, idx) => {
+                const el = document.getElementById(`word-${idx}`);
+                if (!el) return;
+                if (spokenWords.some(sw => sw === target || (target.length >= 3 && sw.includes(target)) || (sw.length >= 3 && target.includes(sw)))) {
+                    wordStates[idx] = 'correct';
+                    el.className = 'word correct';
+                    lastMatched = idx;
+                }
+            });
+            targetWords.forEach((_, idx) => {
+                const el = document.getElementById(`word-${idx}`);
+                if (el && wordStates[idx] !== 'correct') el.className = idx === lastMatched + 1 ? 'word active' : 'word';
+            });
+            updateStats();
+        }
+
+        function buildRecognition() {
+            if (!SpeechRecognition) return null;
+            const rec = new SpeechRecognition();
+            rec.lang = langSelect.value;
+            rec.continuous = false;
+            rec.interimResults = true;
+
+            rec.onstart = () => {
+                isRecording = true;
+                btnMic.classList.add('recording');
+                btnMic.textContent = '⏹ Berhenti';
+                setStatus(`Mendengarkan (${rec.lang})...`, 'ok');
+            };
+
+            rec.onresult = (event) => {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const txt = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) accumulatedFinal += (accumulatedFinal ? ' ' : '') + txt.trim();
+                    else interim += txt;
+                }
+                evaluateTranscript(`${accumulatedFinal} ${interim}`.trim());
+            };
+
+            rec.onerror = (event) => {
+                const err = event.error || 'unknown';
+                const map = {
+                    'not-allowed': 'Izin mic ditolak (NotAllowedError). Cek izin Chrome & Setelan HP.',
+                    'service-not-allowed': 'Layanan suara diblokir perangkat/kebijakan.',
+                    'audio-capture': 'Mikrofon gagal dibuka (AudioCaptureError).',
+                    'network': 'Koneksi Speech AI gagal. Cek internet/Google App.',
+                    'no-speech': 'Tidak ada suara terdeteksi.'
+                };
+                setStatus(map[err] || `Speech error: ${err}`, 'error');
+                if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(err)) stopRecording(true);
+            };
+
+            rec.onend = () => {
+                clearTimeout(restartTimer);
+                if (!manualStop && isRecording) {
+                    restartTimer = setTimeout(() => {
+                        if (!manualStop && isRecording) {
+                            recognition = buildRecognition();
+                            try { recognition.start(); } catch { stopRecording(true); }
+                        }
+                    }, 350);
+                } else {
+                    isRecording = false;
+                    btnMic.classList.remove('recording');
+                    btnMic.textContent = '🎤 Mulai Baca';
+                }
+            };
+            return rec;
+        }
+
+        function startRecording() {
+            if (!SpeechRecognition) {
+                setStatus('Browser tidak mendukung Web Speech API. Buka di Chrome.', 'error');
+                return;
+            }
+            manualStop = false;
+            isRecording = true;
+            recognition = buildRecognition();
+            try {
+                recognition.start();
+            } catch (e) {
+                isRecording = false;
+                btnMic.classList.remove('recording');
+                btnMic.textContent = '🎤 Mulai Baca';
+                setStatus(`Gagal start: ${e.message || e}`, 'error');
+            }
+        }
+
+        function stopRecording(keepError = false) {
+            manualStop = true;
+            isRecording = false;
+            clearTimeout(restartTimer);
+            btnMic.classList.remove('recording');
+            btnMic.textContent = '🎤 Mulai Baca';
+            if (recognition) { try { recognition.abort(); } catch {} }
+            if (!keepError) setStatus('Dihentikan.');
+        }
+
+        async function runMicTest() {
+            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+                setStatus('MediaRecorder tidak didukung di browser ini.', 'error');
+                return;
+            }
+            stopRecording(true);
+            try {
+                setStatus('Tes Mic: merekam 3 detik...', 'ok');
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const chunks = [];
+                const recorder = new MediaRecorder(stream);
+                recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+                recorder.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+                    testAudio.src = URL.createObjectURL(blob);
+                    testAudio.style.display = 'block';
+                    setStatus('Tes Mic berhasil! Putar audio di bawah.', 'ok');
+                };
+                recorder.start();
+                setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 3000);
+            } catch (err) {
+                setStatus(`Tes Mic gagal (${err.name}): ${err.message}`, 'error');
+            }
+        }
+
+        surahSelect.addEventListener('change', (e) => { stopRecording(); loadSurahDetail(e.target.value); });
+        ayahSelect.addEventListener('change', (e) => { stopRecording(); renderAyah(parseInt(e.target.value, 10)); });
+        langSelect.addEventListener('change', () => { if (isRecording) { stopRecording(); startRecording(); } });
+        btnMic.addEventListener('click', () => isRecording ? stopRecording() : startRecording());
+        btnTestMic.addEventListener('click', runMicTest);
+        btnReset.addEventListener('click', () => { stopRecording(); renderAyah(parseInt(ayahSelect.value, 10)); });
+
+        updateDiagnostics();
+        loadSurahList();
+    </script>
+</body>
+</html>
