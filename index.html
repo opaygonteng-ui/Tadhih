@@ -55,6 +55,16 @@
             font-size: 0.9rem;
             outline: none;
         }
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            cursor: pointer;
+            padding-top: 2px;
+        }
+        .toggle-row input { accent-color: var(--gold); width: 16px; height: 16px; }
         .quran-display {
             direction: rtl;
             text-align: center;
@@ -178,13 +188,17 @@
                 <select id="surahSelect"><option value="">Memuat daftar surat...</option></select>
                 <select id="ayahSelect" style="max-width: 115px;"><option value="0">Ayat 1</option></select>
             </div>
-            <div class="form-group" style="margin-bottom:0;">
+            <div class="form-group">
                 <select id="langSelect">
                     <option value="ar-SA" selected>Speech AI: ar-SA</option>
                     <option value="ar">Speech AI: ar</option>
                     <option value="id-ID">Speech AI: id-ID</option>
                 </select>
             </div>
+            <label class="toggle-row">
+                <input type="checkbox" id="autoNextToggle" checked>
+                Auto-pindah ke ayat berikutnya saat selesai
+            </label>
         </div>
 
         <div class="card">
@@ -225,6 +239,7 @@
         const surahSelect = document.getElementById('surahSelect');
         const ayahSelect = document.getElementById('ayahSelect');
         const langSelect = document.getElementById('langSelect');
+        const autoNextToggle = document.getElementById('autoNextToggle');
         const quranText = document.getElementById('quranText');
         const ayahTranslation = document.getElementById('ayahTranslation');
         const statusBadge = document.getElementById('statusBadge');
@@ -242,6 +257,7 @@
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         let currentAyahList = [], targetWords = [], normalizedWords = [], wordStates = [];
         let recognition = null, isRecording = false, manualStop = false, restartTimer = null, accumulatedFinal = '';
+        let autoNextTimer = null, isTransitioningAyah = false;
 
         function setStatus(msg, type = '') {
             statusBadge.textContent = msg;
@@ -279,7 +295,7 @@
                     opt.textContent = `${s.nomor}. ${s.namaLatin} (${s.jumlahAyat} ayat)`;
                     surahSelect.appendChild(opt);
                 });
-                loadSurahDetail(1);
+                await loadSurahDetail(1);
             } catch {
                 setStatus('Gagal memuat API Al-Qur\'an.', 'error');
             }
@@ -305,6 +321,9 @@
         }
 
         function renderAyah(index) {
+            clearTimeout(autoNextTimer);
+            isTransitioningAyah = false;
+
             const ayah = currentAyahList[index];
             if (!ayah) return;
             targetWords = ayah.teksArab.trim().split(/\s+/);
@@ -346,6 +365,54 @@
             scorePercent.textContent = `${targetWords.length ? Math.round((correct / targetWords.length) * 100) : 0}%`;
         }
 
+        async function goToNextAyahOrSurah() {
+            if (isTransitioningAyah) return;
+            isTransitioningAyah = true;
+
+            const wasRecording = isRecording;
+            stopRecording(true);
+
+            const currentIdx = parseInt(ayahSelect.value, 10) || 0;
+            if (currentIdx + 1 < currentAyahList.length) {
+                ayahSelect.value = String(currentIdx + 1);
+                renderAyah(currentIdx + 1);
+                setStatus(`Pindah ke Ayat ${currentAyahList[currentIdx + 1].nomorAyat}`, 'ok');
+            } else {
+                const currentSurahIdx = surahSelect.selectedIndex;
+                if (currentSurahIdx !== -1 && currentSurahIdx + 1 < surahSelect.options.length) {
+                    surahSelect.selectedIndex = currentSurahIdx + 1;
+                    await loadSurahDetail(surahSelect.value);
+                    setStatus(`Pindah ke ${surahSelect.options[surahSelect.selectedIndex].text}`, 'ok');
+                } else {
+                    setStatus('Surat selesai dibaca.', 'ok');
+                    isTransitioningAyah = false;
+                    return;
+                }
+            }
+
+            setTimeout(() => {
+                isTransitioningAyah = false;
+                if (wasRecording && autoNextToggle.checked) {
+                    startRecording();
+                }
+            }, 800);
+        }
+
+        function scheduleAutoNext() {
+            if (!autoNextToggle.checked || targetWords.length === 0 || isTransitioningAyah) return;
+
+            const correct = wordStates.filter(s => s === 'correct').length;
+            const ratio = correct / targetWords.length;
+            const lastWordDone = wordStates[targetWords.length - 1] === 'correct';
+
+            if (correct === targetWords.length || (lastWordDone && ratio >= 0.85)) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = setTimeout(() => {
+                    goToNextAyahOrSurah();
+                }, 1100);
+            }
+        }
+
         function evaluateTranscript(spokenText) {
             transcriptBox.textContent = spokenText || '...';
             const spokenWords = normalizeArabic(spokenText).split(/\s+/).filter(Boolean);
@@ -353,7 +420,11 @@
             normalizedWords.forEach((target, idx) => {
                 const el = document.getElementById(`word-${idx}`);
                 if (!el) return;
-                if (spokenWords.some(sw => sw === target || (target.length >= 3 && sw.includes(target)) || (sw.length >= 3 && target.includes(sw)))) {
+                if (spokenWords.some(sw =>
+                    sw === target ||
+                    (target.length >= 3 && sw.includes(target)) ||
+                    (sw.length >= 3 && target.includes(sw))
+                )) {
                     wordStates[idx] = 'correct';
                     el.className = 'word correct';
                     lastMatched = idx;
@@ -364,6 +435,7 @@
                 if (el && wordStates[idx] !== 'correct') el.className = idx === lastMatched + 1 ? 'word active' : 'word';
             });
             updateStats();
+            scheduleAutoNext();
         }
 
         function buildRecognition() {
@@ -405,14 +477,14 @@
 
             rec.onend = () => {
                 clearTimeout(restartTimer);
-                if (!manualStop && isRecording) {
+                if (!manualStop && isRecording && !isTransitioningAyah) {
                     restartTimer = setTimeout(() => {
-                        if (!manualStop && isRecording) {
+                        if (!manualStop && isRecording && !isTransitioningAyah) {
                             recognition = buildRecognition();
                             try { recognition.start(); } catch { stopRecording(true); }
                         }
                     }, 350);
-                } else {
+                } else if (!isTransitioningAyah) {
                     isRecording = false;
                     btnMic.classList.remove('recording');
                     btnMic.textContent = '🎤 Mulai Baca';
@@ -443,6 +515,7 @@
             manualStop = true;
             isRecording = false;
             clearTimeout(restartTimer);
+            clearTimeout(autoNextTimer);
             btnMic.classList.remove('recording');
             btnMic.textContent = '🎤 Mulai Baca';
             if (recognition) { try { recognition.abort(); } catch {} }
