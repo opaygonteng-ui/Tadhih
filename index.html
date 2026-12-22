@@ -3,124 +3,238 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tahsin & Tajwid AI</title>
+    <title>Tahsin & Tajwid AI — Mushaf Reveal</title>
     <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-main: #0f1115;
-            --bg-card: #181b21;
+            --bg-main: #0c0f12;
+            --bg-mushaf: #121619;
+            --bg-card: #181d22;
+            --line: rgba(255, 255, 255, 0.08);
             --gold: #d4af37;
+            --green: #22c55e;
+            --green-soft: rgba(34, 197, 94, 0.14);
+            --red: #ef4444;
             --text-main: #f3f4f6;
             --text-muted: #9ca3af;
-            --green: #10b981;
-            --red: #ef4444;
-            --border: #2a2f3a;
+            --border: #272f38;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background: var(--bg-main);
             color: var(--text-main);
-            padding-bottom: 135px;
+            padding-bottom: 120px;
             min-height: 100vh;
         }
         header {
             background: var(--bg-card);
             border-bottom: 1px solid var(--border);
-            padding: 16px;
-            text-align: center;
+            padding: 14px 16px;
             position: sticky;
             top: 0;
-            z-index: 10;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
         }
-        header h1 { font-size: 1.2rem; color: var(--gold); }
-        header p { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
-        .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+        header h1 { font-size: 1.05rem; color: var(--gold); }
+        header p { font-size: 0.72rem; color: var(--text-muted); }
+        .btn-peek {
+            background: transparent;
+            color: var(--gold);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-peek.active { background: rgba(212, 175, 55, 0.16); }
+
+        .container { max-width: 680px; margin: 0 auto; padding: 14px; }
         .card {
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 14px;
-            padding: 16px;
-            margin-bottom: 16px;
+            padding: 14px;
+            margin-bottom: 14px;
         }
-        .form-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        .form-group { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
         select {
             flex: 1;
+            min-width: 110px;
             background: var(--bg-main);
             color: var(--text-main);
             border: 1px solid var(--border);
-            padding: 12px;
+            padding: 10px 12px;
             border-radius: 10px;
             font-family: inherit;
-            font-size: 0.9rem;
+            font-size: 0.86rem;
             outline: none;
         }
         .toggle-row {
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 0.85rem;
-            color: var(--text-main);
-            cursor: pointer;
-            padding-top: 2px;
-        }
-        .toggle-row input { accent-color: var(--gold); width: 16px; height: 16px; }
-        .quran-display {
-            direction: rtl;
-            text-align: center;
-            font-family: 'Amiri Quran', serif;
-            font-size: 2rem;
-            line-height: 2.6;
-            padding: 18px 8px;
-            min-height: 110px;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 10px 14px;
-        }
-        .word { padding: 2px 6px; border-radius: 8px; border-bottom: 2px solid transparent; }
-        .word.active { background: rgba(212, 175, 55, 0.15); border-bottom-color: var(--gold); color: var(--gold); }
-        .word.correct { color: var(--green); background: rgba(16, 185, 129, 0.1); }
-        .translation {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             color: var(--text-muted);
-            text-align: center;
-            margin-top: 8px;
-            border-top: 1px solid var(--border);
-            padding-top: 12px;
+            cursor: pointer;
         }
-        .eval-title { font-size: 0.85rem; color: var(--gold); font-weight: 700; margin-bottom: 8px; text-transform: uppercase; }
+        .toggle-row input { accent-color: var(--green); width: 16px; height: 16px; }
+
+        /* Halaman Mushaf Kosong -> Mengisi */
+        .mushaf-sheet {
+            background: var(--bg-mushaf);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px 14px 24px;
+            margin-bottom: 14px;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);
+        }
+        .mushaf-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            padding-bottom: 12px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--line);
+        }
+        .mushaf-surah-title { color: var(--gold); font-weight: 700; }
+
+        .mushaf-lines {
+            direction: rtl;
+            font-family: 'Amiri Quran', serif;
+            font-size: 1.95rem;
+            line-height: 2.9;
+            text-align: justify;
+            text-align-last: right;
+        }
+        .ayah-block {
+            display: inline;
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0,
+                transparent calc(2.9em - 2px),
+                var(--line) calc(2.9em - 2px),
+                var(--line) 2.9em
+            );
+        }
+        .m-word {
+            display: inline-block;
+            position: relative;
+            margin: 0 5px;
+            padding: 0 4px;
+            min-width: 48px;
+            text-align: center;
+            border-radius: 6px;
+            transition: all 0.25s ease;
+        }
+        /* Kosong sebelum dibaca */
+        .m-word .glyph { opacity: 0; color: transparent; user-select: none; }
+        .m-word::after {
+            content: "";
+            position: absolute;
+            left: 2px;
+            right: 2px;
+            bottom: 6px;
+            height: 2px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.14);
+        }
+        /* Kata yang sedang aktif dibaca */
+        .m-word.active::after {
+            background: var(--gold);
+            height: 3px;
+        }
+        .m-word.active .glyph {
+            opacity: 0.18;
+            color: var(--gold);
+        }
+        /* Sudah dibaca & cocok -> terisi */
+        .m-word.revealed .glyph {
+            opacity: 1;
+            color: var(--green);
+            text-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+        }
+        .m-word.revealed::after { display: none; }
+
+        /* Mode Intip */
+        .mushaf-sheet.peek-mode .m-word .glyph {
+            opacity: 0.55;
+            color: var(--text-main);
+        }
+        .mushaf-sheet.peek-mode .m-word.revealed .glyph {
+            opacity: 1;
+            color: var(--green);
+        }
+
+        /* Ornamen Nomor Ayat seperti mushaf */
+        .ayah-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            margin: 0 6px;
+            vertical-align: middle;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-main);
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            border-radius: 50%;
+            outline: 2px dashed rgba(255, 255, 255, 0.2);
+            outline-offset: 2px;
+            background: var(--bg-mushaf);
+        }
+        .ayah-badge.done {
+            border-color: var(--green);
+            color: var(--green);
+            background: var(--green-soft);
+        }
+
+        .translation-box {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--line);
+            font-size: 0.83rem;
+            color: var(--text-muted);
+            line-height: 1.55;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .eval-title { font-size: 0.8rem; color: var(--gold); font-weight: 700; margin-bottom: 8px; text-transform: uppercase; }
         .status-badge {
             display: inline-block;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 0.78rem;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 0.75rem;
             font-weight: 600;
             background: var(--bg-main);
             border: 1px solid var(--border);
             margin-bottom: 10px;
         }
-        .status-badge.error { border-color: var(--red); color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
-        .status-badge.ok { border-color: var(--green); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
-        .diag-box {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            background: var(--bg-main);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 12px;
-            line-height: 1.5;
-            word-break: break-word;
-        }
+        .status-badge.ok { border-color: var(--green); color: #86efac; background: var(--green-soft); }
+        .status-badge.error { border-color: var(--red); color: #fca5a5; background: rgba(239,68,68,0.14); }
+        .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+        .score-box { background: var(--bg-main); padding: 9px; border-radius: 10px; border: 1px solid var(--border); }
+        .score-box .val { font-size: 1.2rem; font-weight: 700; color: var(--gold); }
+        .score-box .lbl { font-size: 0.68rem; color: var(--text-muted); }
+
         .transcript-box {
             direction: rtl;
             background: var(--bg-main);
-            padding: 12px;
+            padding: 10px 12px;
             border-radius: 10px;
             font-family: 'Amiri Quran', serif;
-            font-size: 1.3rem;
-            min-height: 50px;
+            font-size: 1.25rem;
+            min-height: 46px;
             color: var(--text-muted);
             text-align: right;
             border: 1px dashed var(--border);
@@ -128,35 +242,34 @@
         .tajwid-item {
             background: rgba(212, 175, 55, 0.08);
             border-left: 3px solid var(--gold);
-            padding: 8px 12px;
+            padding: 7px 11px;
             border-radius: 6px;
-            margin-top: 8px;
-            font-size: 0.85rem;
+            margin-top: 7px;
+            font-size: 0.82rem;
         }
-        .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
-        .score-box { background: var(--bg-main); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
-        .score-box .val { font-size: 1.3rem; font-weight: 700; color: var(--gold); }
-        .score-box .lbl { font-size: 0.7rem; color: var(--text-muted); }
-        audio { width: 100%; margin-top: 10px; height: 36px; }
+        audio { width: 100%; margin-top: 10px; height: 34px; }
+
         .controls {
             position: fixed;
             bottom: 0;
             left: 0;
             right: 0;
-            background: rgba(24, 27, 33, 0.97);
+            background: rgba(18, 22, 25, 0.96);
+            backdrop-filter: blur(10px);
             border-top: 1px solid var(--border);
             padding: 12px 14px;
             display: flex;
             justify-content: center;
             align-items: center;
             gap: 8px;
+            z-index: 30;
         }
         .btn-mic {
-            background: var(--gold);
-            color: #000;
+            background: var(--green);
+            color: #06210f;
             border: none;
             padding: 13px 20px;
-            border-radius: 50px;
+            border-radius: 999px;
             font-weight: 700;
             font-size: 0.9rem;
             cursor: pointer;
@@ -169,7 +282,7 @@
             color: var(--text-main);
             border: 1px solid var(--border);
             padding: 13px 14px;
-            border-radius: 50px;
+            border-radius: 999px;
             font-size: 0.8rem;
             font-weight: 600;
             cursor: pointer;
@@ -178,17 +291,21 @@
 </head>
 <body>
     <header>
-        <h1>Tahsin & Tajwid AI</h1>
-        <p>Pelacakan Bacaan Al-Qur'an Real-Time</p>
+        <div>
+            <h1>Tahsin & Tajwid AI</h1>
+            <p id="headerSub">Mushaf Hafalan (Kosong → Terisi)</p>
+        </div>
+        <button class="btn-peek" id="btnPeek" type="button">👁 Intip</button>
     </header>
 
     <div class="container">
         <div class="card">
             <div class="form-group">
-                <select id="surahSelect"><option value="">Memuat daftar surat...</option></select>
-                <select id="ayahSelect" style="max-width: 115px;"><option value="0">Ayat 1</option></select>
+                <select id="surahSelect"><option value="">Memuat surat...</option></select>
+                <select id="startAyahSelect" style="max-width:105px;"><option value="0">Dari 1</option></select>
+                <select id="endAyahSelect" style="max-width:105px;"><option value="0">S/d 1</option></select>
             </div>
-            <div class="form-group">
+            <div class="form-group" style="margin-bottom:8px;">
                 <select id="langSelect">
                     <option value="ar-SA" selected>Speech AI: ar-SA</option>
                     <option value="ar">Speech AI: ar</option>
@@ -197,53 +314,59 @@
             </div>
             <label class="toggle-row">
                 <input type="checkbox" id="autoNextToggle" checked>
-                Auto-pindah ke ayat berikutnya saat selesai
+                Auto-pindah ke ayat berikutnya saat selesai dibaca
             </label>
         </div>
 
-        <div class="card">
-            <div id="quranText" class="quran-display">Memuat ayat...</div>
-            <div id="ayahTranslation" class="translation"></div>
+        <div class="mushaf-sheet" id="mushafSheet">
+            <div class="mushaf-header">
+                <span class="mushaf-surah-title" id="mushafTitle">Memuat...</span>
+                <span id="mushafRange">Ayat -</span>
+            </div>
+            <div class="mushaf-lines">
+                <div class="ayah-block" id="mushafContent">Memuat halaman mushaf...</div>
+            </div>
+            <div class="translation-box" id="ayahTranslation"></div>
         </div>
 
         <div class="card">
-            <div class="eval-title">Evaluasi & Diagnostik Mic</div>
-            <div id="statusBadge" class="status-badge">Siap</div>
-            <div id="diagBox" class="diag-box">Memeriksa...</div>
-
+            <div class="eval-title">Evaluasi Bacaan</div>
+            <div id="statusBadge" class="status-badge">Siap — pilih ayat lalu tekan Mulai Baca</div>
             <div class="score-grid">
-                <div class="score-box"><div class="val" id="scorePercent">0%</div><div class="lbl">Akurasi</div></div>
-                <div class="score-box"><div class="val" id="correctCount" style="color:var(--green)">0</div><div class="lbl">Benar</div></div>
+                <div class="score-box"><div class="val" id="scorePercent">0%</div><div class="lbl">Terisi</div></div>
+                <div class="score-box"><div class="val" id="correctCount" style="color:var(--green)">0</div><div class="lbl">Kata Benar</div></div>
                 <div class="score-box"><div class="val" id="totalWords">0</div><div class="lbl">Total Kata</div></div>
             </div>
-
-            <div class="eval-title" style="margin-top:14px;">Transkrip AI Cloud</div>
-            <div id="transcriptBox" class="transcript-box">Menunggu input mikrofon...</div>
-
+            <div class="eval-title" style="margin-top:12px;">Transkrip AI Cloud</div>
+            <div id="transcriptBox" class="transcript-box">Menunggu suara...</div>
             <audio id="testAudio" controls style="display:none;"></audio>
         </div>
 
         <div class="card">
-            <div class="eval-title">Deteksi Kaidah Tajwid Dasar</div>
+            <div class="eval-title">Panduan Tajwid Ayat Aktif</div>
             <div id="tajwidTips">Pilih ayat untuk melihat panduan tajwid.</div>
         </div>
     </div>
 
     <div class="controls">
-        <button class="btn-sub" id="btnReset" type="button">Ulangi</button>
+        <button class="btn-sub" id="btnReset" type="button">Kosongkan</button>
         <button class="btn-mic" id="btnMic" type="button">🎤 Mulai Baca</button>
         <button class="btn-sub" id="btnTestMic" type="button">Tes Mic</button>
     </div>
 
     <script>
         const surahSelect = document.getElementById('surahSelect');
-        const ayahSelect = document.getElementById('ayahSelect');
+        const startAyahSelect = document.getElementById('startAyahSelect');
+        const endAyahSelect = document.getElementById('endAyahSelect');
         const langSelect = document.getElementById('langSelect');
         const autoNextToggle = document.getElementById('autoNextToggle');
-        const quranText = document.getElementById('quranText');
+        const btnPeek = document.getElementById('btnPeek');
+        const mushafSheet = document.getElementById('mushafSheet');
+        const mushafTitle = document.getElementById('mushafTitle');
+        const mushafRange = document.getElementById('mushafRange');
+        const mushafContent = document.getElementById('mushafContent');
         const ayahTranslation = document.getElementById('ayahTranslation');
         const statusBadge = document.getElementById('statusBadge');
-        const diagBox = document.getElementById('diagBox');
         const transcriptBox = document.getElementById('transcriptBox');
         const tajwidTips = document.getElementById('tajwidTips');
         const testAudio = document.getElementById('testAudio');
@@ -255,23 +378,18 @@
         const totalWordsEl = document.getElementById('totalWords');
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let currentAyahList = [], targetWords = [], normalizedWords = [], wordStates = [];
-        let recognition = null, isRecording = false, manualStop = false, restartTimer = null, accumulatedFinal = '';
-        let autoNextTimer = null, isTransitioningAyah = false;
+
+        let currentSurahMeta = null;
+        let currentAyahList = [];
+        let activeAyahIdx = 0;
+        let endAyahIdx = 0;
+        let ayahWordMaps = []; // [{ ayahIdx, wordIdx, raw, norm, revealed }]
+        let recognition = null, isRecording = false, manualStop = false, restartTimer = null;
+        let accumulatedFinal = '', autoNextTimer = null, isTransitioning = false;
 
         function setStatus(msg, type = '') {
             statusBadge.textContent = msg;
             statusBadge.className = 'status-badge' + (type ? ` ${type}` : '');
-        }
-
-        function updateDiagnostics() {
-            const ua = navigator.userAgent;
-            const isWebView = /\bwv\b|FBAN|FBAV|Instagram|Line/i.test(ua);
-            const isChrome = /Chrome/i.test(ua) && !isWebView;
-            diagBox.innerHTML =
-                `Origin: <b>${location.protocol}//${location.host || 'local'}</b> | Secure: <b>${window.isSecureContext ? 'Ya' : 'Tidak'}</b><br>` +
-                `Browser: <b>${isWebView ? 'WebView/In-App (Blokir Mic!)' : (isChrome ? 'Chrome/Chromium' : 'Lainnya')}</b><br>` +
-                `SpeechAPI: <b>${SpeechRecognition ? 'Ada' : 'Tidak ada'}</b> | MediaRecorder: <b>${window.MediaRecorder ? 'Ada' : 'Tidak ada'}</b>`;
         }
 
         function normalizeArabic(text) {
@@ -284,6 +402,10 @@
                 .trim();
         }
 
+        function toArabicDigits(num) {
+            return String(num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+        }
+
         async function loadSurahList() {
             try {
                 const res = await fetch('https://equran.id/api/v2/surat');
@@ -292,64 +414,113 @@
                 json.data.forEach(s => {
                     const opt = document.createElement('option');
                     opt.value = s.nomor;
-                    opt.textContent = `${s.nomor}. ${s.namaLatin} (${s.jumlahAyat} ayat)`;
+                    opt.textContent = `${s.nomor}. ${s.namaLatin}`;
                     surahSelect.appendChild(opt);
                 });
                 await loadSurahDetail(1);
             } catch {
-                setStatus('Gagal memuat API Al-Qur\'an.', 'error');
+                setStatus('Gagal memuat daftar surat.', 'error');
             }
         }
 
         async function loadSurahDetail(surahNumber) {
             try {
-                quranText.innerHTML = 'Memuat ayat...';
+                mushafContent.textContent = 'Memuat ayat...';
                 const res = await fetch(`https://equran.id/api/v2/surat/${surahNumber}`);
                 const json = await res.json();
+                currentSurahMeta = json.data;
                 currentAyahList = json.data.ayat;
-                ayahSelect.innerHTML = '';
+
+                startAyahSelect.innerHTML = '';
+                endAyahSelect.innerHTML = '';
                 currentAyahList.forEach((a, idx) => {
-                    const opt = document.createElement('option');
-                    opt.value = idx;
-                    opt.textContent = `Ayat ${a.nomorAyat}`;
-                    ayahSelect.appendChild(opt);
+                    const o1 = document.createElement('option');
+                    o1.value = idx;
+                    o1.textContent = `Dari ${a.nomorAyat}`;
+                    startAyahSelect.appendChild(o1);
+
+                    const o2 = document.createElement('option');
+                    o2.value = idx;
+                    o2.textContent = `S/d ${a.nomorAyat}`;
+                    endAyahSelect.appendChild(o2);
                 });
-                renderAyah(0);
+
+                const defaultEnd = Math.min(currentAyahList.length - 1, 2);
+                startAyahSelect.value = '0';
+                endAyahSelect.value = String(defaultEnd);
+                renderMushafRange(0, defaultEnd, 0);
             } catch {
                 setStatus('Gagal memuat detail surat.', 'error');
             }
         }
 
-        function renderAyah(index) {
+        function renderMushafRange(startIdx, endIdx, focusIdx = startIdx) {
             clearTimeout(autoNextTimer);
-            isTransitioningAyah = false;
-
-            const ayah = currentAyahList[index];
-            if (!ayah) return;
-            targetWords = ayah.teksArab.trim().split(/\s+/);
-            normalizedWords = targetWords.map(w => normalizeArabic(w));
-            wordStates = targetWords.map(() => 'pending');
+            isTransitioning = false;
             accumulatedFinal = '';
 
-            quranText.innerHTML = '';
-            targetWords.forEach((word, i) => {
-                const span = document.createElement('span');
-                span.className = 'word' + (i === 0 ? ' active' : '');
-                span.id = `word-${i}`;
-                span.textContent = word;
-                quranText.appendChild(span);
-            });
-            ayahTranslation.textContent = `"${ayah.teksIndonesia}"`;
-            totalWordsEl.textContent = targetWords.length;
+            if (endIdx < startIdx) endIdx = startIdx;
+            activeAyahIdx = Math.max(startIdx, Math.min(focusIdx, endIdx));
+            endAyahIdx = endIdx;
+
+            mushafTitle.textContent = `${currentSurahMeta.namaLatin} • ${currentSurahMeta.nama}`;
+            mushafRange.textContent = `Ayat ${currentAyahList[startIdx].nomorAyat}–${currentAyahList[endIdx].nomorAyat}`;
+
+            ayahWordMaps = [];
+            mushafContent.innerHTML = '';
+
+            for (let aIdx = startIdx; aIdx <= endIdx; aIdx++) {
+                const ayah = currentAyahList[aIdx];
+                const words = ayah.teksArab.trim().split(/\s+/);
+
+                words.forEach((raw, wIdx) => {
+                    const entry = {
+                        ayahIdx: aIdx,
+                        wordIdx: wIdx,
+                        raw,
+                        norm: normalizeArabic(raw),
+                        revealed: false
+                    };
+                    ayahWordMaps.push(entry);
+
+                    const span = document.createElement('span');
+                    span.className = 'm-word';
+                    span.id = `mw-${aIdx}-${wIdx}`;
+                    span.innerHTML = `<span class="glyph">${raw}</span>`;
+                    mushafContent.appendChild(span);
+                });
+
+                const badge = document.createElement('span');
+                badge.className = 'ayah-badge';
+                badge.id = `badge-${aIdx}`;
+                badge.textContent = toArabicDigits(ayah.nomorAyat);
+                mushafContent.appendChild(badge);
+            }
+
+            highlightActiveAyah();
             updateStats();
-            analyzeTajwid(ayah.teksArab);
-            transcriptBox.textContent = 'Menunggu input mikrofon...';
-            setStatus('Siap');
+            transcriptBox.textContent = 'Menunggu suara...';
+            setStatus(`Mushaf kosong siap dibaca (Ayat ${currentAyahList[activeAyahIdx].nomorAyat})`);
+        }
+
+        function highlightActiveAyah() {
+            const activeAyah = currentAyahList[activeAyahIdx];
+            if (!activeAyah) return;
+
+            ayahTranslation.textContent = `Ayat ${activeAyah.nomorAyat}: "${activeAyah.teksIndonesia}"`;
+            analyzeTajwid(activeAyah.teksArab);
+
+            document.querySelectorAll('.m-word.active').forEach(el => el.classList.remove('active'));
+            const firstUnrevealed = ayahWordMaps.find(w => w.ayahIdx === activeAyahIdx && !w.revealed);
+            if (firstUnrevealed) {
+                const el = document.getElementById(`mw-${firstUnrevealed.ayahIdx}-${firstUnrevealed.wordIdx}`);
+                if (el) el.classList.add('active');
+            }
         }
 
         function analyzeTajwid(arabText) {
             const tips = [];
-            if (/نّ|مّ/.test(arabText)) tips.push('<b>Ghunnah Musyaddadah:</b> Tahan dengung 2 harakat.');
+            if (/نّ|مّ/.test(arabText)) tips.push('<b>Ghunnah:</b> Tahan dengung 2 harakat.');
             if (/[قطبجد]ْ/.test(arabText)) tips.push('<b>Qalqalah:</b> Pantulkan huruf sukun dengan jelas.');
             if (/نْ\s*[ينمو]/.test(arabText)) tips.push('<b>Idgham Bighunnah:</b> Leburkan dengan dengung.');
             if (/نْ\s*[أهعحغخ]/.test(arabText)) tips.push('<b>Izhar Halqi:</b> Baca jelas tanpa dengung.');
@@ -360,82 +531,87 @@
         }
 
         function updateStats() {
-            const correct = wordStates.filter(s => s === 'correct').length;
-            correctCountEl.textContent = correct;
-            scorePercent.textContent = `${targetWords.length ? Math.round((correct / targetWords.length) * 100) : 0}%`;
+            const total = ayahWordMaps.length;
+            const revealed = ayahWordMaps.filter(w => w.revealed).length;
+            totalWordsEl.textContent = total;
+            correctCountEl.textContent = revealed;
+            scorePercent.textContent = `${total ? Math.round((revealed / total) * 100) : 0}%`;
         }
 
-        async function goToNextAyahOrSurah() {
-            if (isTransitioningAyah) return;
-            isTransitioningAyah = true;
-
-            const wasRecording = isRecording;
-            stopRecording(true);
-
-            const currentIdx = parseInt(ayahSelect.value, 10) || 0;
-            if (currentIdx + 1 < currentAyahList.length) {
-                ayahSelect.value = String(currentIdx + 1);
-                renderAyah(currentIdx + 1);
-                setStatus(`Pindah ke Ayat ${currentAyahList[currentIdx + 1].nomorAyat}`, 'ok');
-            } else {
-                const currentSurahIdx = surahSelect.selectedIndex;
-                if (currentSurahIdx !== -1 && currentSurahIdx + 1 < surahSelect.options.length) {
-                    surahSelect.selectedIndex = currentSurahIdx + 1;
-                    await loadSurahDetail(surahSelect.value);
-                    setStatus(`Pindah ke ${surahSelect.options[surahSelect.selectedIndex].text}`, 'ok');
-                } else {
-                    setStatus('Surat selesai dibaca.', 'ok');
-                    isTransitioningAyah = false;
-                    return;
-                }
-            }
-
-            setTimeout(() => {
-                isTransitioningAyah = false;
-                if (wasRecording && autoNextToggle.checked) {
-                    startRecording();
-                }
-            }, 800);
-        }
-
-        function scheduleAutoNext() {
-            if (!autoNextToggle.checked || targetWords.length === 0 || isTransitioningAyah) return;
-
-            const correct = wordStates.filter(s => s === 'correct').length;
-            const ratio = correct / targetWords.length;
-            const lastWordDone = wordStates[targetWords.length - 1] === 'correct';
-
-            if (correct === targetWords.length || (lastWordDone && ratio >= 0.85)) {
-                clearTimeout(autoNextTimer);
-                autoNextTimer = setTimeout(() => {
-                    goToNextAyahOrSurah();
-                }, 1100);
-            }
+        function checkAyahCompletion(ayahIdx) {
+            const words = ayahWordMaps.filter(w => w.ayahIdx === ayahIdx);
+            if (!words.length) return false;
+            const done = words.every(w => w.revealed);
+            const badge = document.getElementById(`badge-${ayahIdx}`);
+            if (done && badge) badge.classList.add('done');
+            return done;
         }
 
         function evaluateTranscript(spokenText) {
             transcriptBox.textContent = spokenText || '...';
             const spokenWords = normalizeArabic(spokenText).split(/\s+/).filter(Boolean);
-            let lastMatched = -1;
-            normalizedWords.forEach((target, idx) => {
-                const el = document.getElementById(`word-${idx}`);
-                if (!el) return;
-                if (spokenWords.some(sw =>
-                    sw === target ||
-                    (target.length >= 3 && sw.includes(target)) ||
-                    (sw.length >= 3 && target.includes(sw))
-                )) {
-                    wordStates[idx] = 'correct';
-                    el.className = 'word correct';
-                    lastMatched = idx;
+            if (!spokenWords.length) return;
+
+            ayahWordMaps.forEach(item => {
+                if (item.ayahIdx !== activeAyahIdx || item.revealed) return;
+                const matched = spokenWords.some(sw =>
+                    sw === item.norm ||
+                    (item.norm.length >= 3 && sw.includes(item.norm)) ||
+                    (sw.length >= 3 && item.norm.includes(sw))
+                );
+                if (matched) {
+                    item.revealed = true;
+                    const el = document.getElementById(`mw-${item.ayahIdx}-${item.wordIdx}`);
+                    if (el) {
+                        el.classList.remove('active');
+                        el.classList.add('revealed');
+                    }
                 }
             });
-            targetWords.forEach((_, idx) => {
-                const el = document.getElementById(`word-${idx}`);
-                if (el && wordStates[idx] !== 'correct') el.className = idx === lastMatched + 1 ? 'word active' : 'word';
-            });
+
+            highlightActiveAyah();
             updateStats();
-            scheduleAutoNext();
+
+            if (autoNextToggle.checked && checkAyahCompletion(activeAyahIdx) && !isTransitioning) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = setTimeout(() => advanceAyah(), 900);
+            }
+        }
+
+        async function advanceAyah() {
+            if (isTransitioning) return;
+            isTransitioning = true;
+            const wasRecording = isRecording;
+            stopRecording(true);
+            accumulatedFinal = '';
+
+            if (activeAyahIdx + 1 <= endAyahIdx) {
+                activeAyahIdx += 1;
+                highlightActiveAyah();
+                setStatus(`Ayat ${currentAyahList[activeAyahIdx].nomorAyat} siap dibaca`, 'ok');
+            } else if (endAyahIdx + 1 < currentAyahList.length) {
+                const nextStart = endAyahIdx + 1;
+                const nextEnd = Math.min(currentAyahList.length - 1, nextStart + 2);
+                startAyahSelect.value = String(nextStart);
+                endAyahSelect.value = String(nextEnd);
+                renderMushafRange(nextStart, nextEnd, nextStart);
+                setStatus(`Halaman baru: Ayat ${currentAyahList[nextStart].nomorAyat}`, 'ok');
+            } else {
+                const nextSurahIdx = surahSelect.selectedIndex + 1;
+                if (nextSurahIdx < surahSelect.options.length) {
+                    surahSelect.selectedIndex = nextSurahIdx;
+                    await loadSurahDetail(surahSelect.value);
+                } else {
+                    setStatus('Semua ayat selesai dibaca.', 'ok');
+                    isTransitioning = false;
+                    return;
+                }
+            }
+
+            setTimeout(() => {
+                isTransitioning = false;
+                if (wasRecording && autoNextToggle.checked) startRecording();
+            }, 650);
         }
 
         function buildRecognition() {
@@ -451,7 +627,6 @@
                 btnMic.textContent = '⏹ Berhenti';
                 setStatus(`Mendengarkan (${rec.lang})...`, 'ok');
             };
-
             rec.onresult = (event) => {
                 let interim = '';
                 for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -461,30 +636,20 @@
                 }
                 evaluateTranscript(`${accumulatedFinal} ${interim}`.trim());
             };
-
             rec.onerror = (event) => {
-                const err = event.error || 'unknown';
-                const map = {
-                    'not-allowed': 'Izin mic ditolak (NotAllowedError). Cek izin Chrome & Setelan HP.',
-                    'service-not-allowed': 'Layanan suara diblokir perangkat/kebijakan.',
-                    'audio-capture': 'Mikrofon gagal dibuka (AudioCaptureError).',
-                    'network': 'Koneksi Speech AI gagal. Cek internet/Google App.',
-                    'no-speech': 'Tidak ada suara terdeteksi.'
-                };
-                setStatus(map[err] || `Speech error: ${err}`, 'error');
-                if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(err)) stopRecording(true);
+                setStatus(`Speech error: ${event.error}`, 'error');
+                if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(event.error)) stopRecording(true);
             };
-
             rec.onend = () => {
                 clearTimeout(restartTimer);
-                if (!manualStop && isRecording && !isTransitioningAyah) {
+                if (!manualStop && isRecording && !isTransitioning) {
                     restartTimer = setTimeout(() => {
-                        if (!manualStop && isRecording && !isTransitioningAyah) {
+                        if (!manualStop && isRecording && !isTransitioning) {
                             recognition = buildRecognition();
                             try { recognition.start(); } catch { stopRecording(true); }
                         }
-                    }, 350);
-                } else if (!isTransitioningAyah) {
+                    }, 300);
+                } else if (!isTransitioning) {
                     isRecording = false;
                     btnMic.classList.remove('recording');
                     btnMic.textContent = '🎤 Mulai Baca';
@@ -495,15 +660,13 @@
 
         function startRecording() {
             if (!SpeechRecognition) {
-                setStatus('Browser tidak mendukung Web Speech API. Buka di Chrome.', 'error');
+                setStatus('Browser tidak mendukung Web Speech API.', 'error');
                 return;
             }
             manualStop = false;
             isRecording = true;
             recognition = buildRecognition();
-            try {
-                recognition.start();
-            } catch (e) {
+            try { recognition.start(); } catch (e) {
                 isRecording = false;
                 btnMic.classList.remove('recording');
                 btnMic.textContent = '🎤 Mulai Baca';
@@ -523,39 +686,57 @@
         }
 
         async function runMicTest() {
-            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-                setStatus('MediaRecorder tidak didukung di browser ini.', 'error');
-                return;
-            }
+            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return;
             stopRecording(true);
             try {
                 setStatus('Tes Mic: merekam 3 detik...', 'ok');
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 const chunks = [];
                 const recorder = new MediaRecorder(stream);
-                recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+                recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
                 recorder.onstop = () => {
                     stream.getTracks().forEach(t => t.stop());
                     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
                     testAudio.src = URL.createObjectURL(blob);
                     testAudio.style.display = 'block';
-                    setStatus('Tes Mic berhasil! Putar audio di bawah.', 'ok');
+                    setStatus('Tes Mic berhasil.', 'ok');
                 };
                 recorder.start();
                 setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 3000);
             } catch (err) {
-                setStatus(`Tes Mic gagal (${err.name}): ${err.message}`, 'error');
+                setStatus(`Tes Mic gagal: ${err.message}`, 'error');
             }
         }
 
-        surahSelect.addEventListener('change', (e) => { stopRecording(); loadSurahDetail(e.target.value); });
-        ayahSelect.addEventListener('change', (e) => { stopRecording(); renderAyah(parseInt(e.target.value, 10)); });
+        btnPeek.addEventListener('click', () => {
+            const isPeek = mushafSheet.classList.toggle('peek-mode');
+            btnPeek.classList.toggle('active', isPeek);
+            btnPeek.textContent = isPeek ? '🙈 Sembunyikan' : '👁 Intip';
+        });
+
+        surahSelect.addEventListener('change', e => { stopRecording(); loadSurahDetail(e.target.value); });
+        startAyahSelect.addEventListener('change', () => {
+            stopRecording();
+            const s = parseInt(startAyahSelect.value, 10);
+            const e = Math.max(s, parseInt(endAyahSelect.value, 10));
+            endAyahSelect.value = String(e);
+            renderMushafRange(s, e, s);
+        });
+        endAyahSelect.addEventListener('change', () => {
+            stopRecording();
+            const e = parseInt(endAyahSelect.value, 10);
+            const s = Math.min(e, parseInt(startAyahSelect.value, 10));
+            startAyahSelect.value = String(s);
+            renderMushafRange(s, e, s);
+        });
         langSelect.addEventListener('change', () => { if (isRecording) { stopRecording(); startRecording(); } });
         btnMic.addEventListener('click', () => isRecording ? stopRecording() : startRecording());
         btnTestMic.addEventListener('click', runMicTest);
-        btnReset.addEventListener('click', () => { stopRecording(); renderAyah(parseInt(ayahSelect.value, 10)); });
+        btnReset.addEventListener('click', () => {
+            stopRecording();
+            renderMushafRange(parseInt(startAyahSelect.value, 10), parseInt(endAyahSelect.value, 10), parseInt(startAyahSelect.value, 10));
+        });
 
-        updateDiagnostics();
         loadSurahList();
     </script>
 </body>
