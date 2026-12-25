@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Tahsin & Tajwid AI — Mushaf Reveal</title>
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#181d22">
     <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -42,6 +44,7 @@
         }
         header h1 { font-size: 1.05rem; color: var(--gold); }
         header p { font-size: 0.72rem; color: var(--text-muted); }
+        .header-actions { display: flex; gap: 6px; align-items: center; }
         .btn-peek {
             background: transparent;
             color: var(--gold);
@@ -54,6 +57,17 @@
             white-space: nowrap;
         }
         .btn-peek.active { background: var(--gold-soft); }
+        .btn-help {
+            background: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            width: 32px;
+            height: 32px;
+            border-radius: 999px;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
 
         .container { max-width: 680px; margin: 0 auto; padding: 14px; }
         .card {
@@ -274,6 +288,53 @@
             white-space: nowrap;
         }
         .btn-skip { border-color: rgba(212, 175, 55, 0.5); color: var(--gold); }
+
+        .onboarding-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.74);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 60;
+        }
+        .onboarding-backdrop.show { display: flex; }
+        .onboarding-modal {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+        }
+        .onboarding-modal h2 { font-size: 1rem; color: var(--gold); margin-bottom: 6px; }
+        .onboarding-modal p { font-size: 0.8rem; color: var(--text-muted); }
+        .onboarding-steps {
+            list-style: none;
+            display: grid;
+            gap: 8px;
+            margin: 12px 0 16px;
+            font-size: 0.83rem;
+            color: var(--text-main);
+            line-height: 1.5;
+        }
+        .onboarding-steps li {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .btn-onboarding-ok {
+            width: 100%;
+            background: var(--green);
+            color: #06210f;
+            border: none;
+            padding: 12px;
+            border-radius: 999px;
+            font-weight: 700;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -282,7 +343,10 @@
             <h1>Tahsin & Tajwid AI</h1>
             <p id="headerSub">Mushaf Hafalan (Kosong → Terisi)</p>
         </div>
-        <button class="btn-peek" id="btnPeek" type="button">👁 Intip</button>
+        <div class="header-actions">
+            <button class="btn-peek" id="btnPeek" type="button">👁 Intip</button>
+            <button class="btn-help" id="btnHelp" type="button" title="Panduan">?</button>
+        </div>
     </header>
 
     <div class="container">
@@ -352,6 +416,20 @@
         <button class="btn-sub" id="btnTestMic" type="button">Mic</button>
     </div>
 
+    <div class="onboarding-backdrop" id="onboardingModal" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+        <div class="onboarding-modal">
+            <h2 id="onboardingTitle">Cara Pakai Tahsin & Tajwid AI</h2>
+            <p>Panduan singkat untuk latihan mushaf kosong ke terisi.</p>
+            <ul class="onboarding-steps">
+                <li><b>1. Pilih Surat & Rentang Ayat:</b> Mushaf sengaja tampil kosong bergaris sebelum dibaca.</li>
+                <li><b>2. Tekan Mulai Baca:</b> Bacakan ayat dengan koneksi internet aktif; kata yang cocok akan terisi otomatis.</li>
+                <li><b>3. Intip & Skip:</b> Gunakan <b>Intip</b> jika lupa, atau <b>Skip</b> bila ada kesalahan/macet.</li>
+                <li><b>4. Toleransi:</b> Atur <i>Ketat / Normal / Longgar</i> sesuai kebutuhan latihan.</li>
+            </ul>
+            <button class="btn-onboarding-ok" id="btnCloseOnboarding" type="button">Mengerti & Mulai</button>
+        </div>
+    </div>
+
     <script>
         const surahSelect = document.getElementById('surahSelect');
         const startAyahSelect = document.getElementById('startAyahSelect');
@@ -361,6 +439,7 @@
         const autoNextToggle = document.getElementById('autoNextToggle');
         const autoSkipErrorToggle = document.getElementById('autoSkipErrorToggle');
         const btnPeek = document.getElementById('btnPeek');
+        const btnHelp = document.getElementById('btnHelp');
         const mushafSheet = document.getElementById('mushafSheet');
         const mushafTitle = document.getElementById('mushafTitle');
         const mushafRange = document.getElementById('mushafRange');
@@ -378,6 +457,10 @@
         const correctCountEl = document.getElementById('correctCount');
         const skippedCountEl = document.getElementById('skippedCount');
         const totalWordsEl = document.getElementById('totalWords');
+
+        const onboardingModal = document.getElementById('onboardingModal');
+        const btnCloseOnboarding = document.getElementById('btnCloseOnboarding');
+        const ONBOARDING_KEY = 'tahsin_onboarding_v1';
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -836,6 +919,18 @@
             }
         }
 
+        function openOnboarding() { onboardingModal.classList.add('show'); }
+        function closeOnboarding() {
+            localStorage.setItem(ONBOARDING_KEY, '1');
+            onboardingModal.classList.remove('show');
+        }
+
+        btnHelp.addEventListener('click', openOnboarding);
+        btnCloseOnboarding.addEventListener('click', closeOnboarding);
+        onboardingModal.addEventListener('click', (e) => {
+            if (e.target === onboardingModal) closeOnboarding();
+        });
+
         btnPeek.addEventListener('click', () => {
             const isPeek = mushafSheet.classList.toggle('peek-mode');
             btnPeek.classList.toggle('active', isPeek);
@@ -866,6 +961,16 @@
             stopRecording();
             renderMushafRange(parseInt(startAyahSelect.value, 10), parseInt(endAyahSelect.value, 10), parseInt(startAyahSelect.value, 10));
         });
+
+        if (!localStorage.getItem(ONBOARDING_KEY)) {
+            openOnboarding();
+        }
+
+        if ('serviceWorker' in navigator && window.isSecureContext) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
 
         loadSurahList();
     </script>
