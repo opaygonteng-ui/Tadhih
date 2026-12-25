@@ -1,0 +1,19 @@
+{
+  "name": "Tahsin & Tajwid AI",
+  "short_name": "Tahsin AI",
+  "description": "Mushaf hafalan interaktif dengan pelacakan suara AI cloud dan evaluasi tajwid.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0f12",
+  "theme_color": "#181d22",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/4358/4358666.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
