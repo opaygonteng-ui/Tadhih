@@ -273,10 +273,7 @@
             cursor: pointer;
             white-space: nowrap;
         }
-        .btn-skip {
-            border-color: rgba(212, 175, 55, 0.5);
-            color: var(--gold);
-        }
+        .btn-skip { border-color: rgba(212, 175, 55, 0.5); color: var(--gold); }
     </style>
 </head>
 <body>
@@ -301,10 +298,15 @@
                     <option value="ar">Speech AI: ar</option>
                     <option value="id-ID">Speech AI: id-ID</option>
                 </select>
+                <select id="toleranceSelect" title="Level Toleransi Kesalahan">
+                    <option value="strict">Toleransi: Ketat</option>
+                    <option value="normal" selected>Toleransi: Normal</option>
+                    <option value="loose">Toleransi: Longgar</option>
+                </select>
             </div>
             <label class="toggle-row">
                 <input type="checkbox" id="autoNextToggle" checked>
-                Auto-pindah ke ayat berikutnya saat selesai dibaca
+                Auto-pindah ke ayat berikutnya saat selesai / memenuhi batas toleransi
             </label>
             <label class="toggle-row">
                 <input type="checkbox" id="autoSkipErrorToggle">
@@ -355,6 +357,7 @@
         const startAyahSelect = document.getElementById('startAyahSelect');
         const endAyahSelect = document.getElementById('endAyahSelect');
         const langSelect = document.getElementById('langSelect');
+        const toleranceSelect = document.getElementById('toleranceSelect');
         const autoNextToggle = document.getElementById('autoNextToggle');
         const autoSkipErrorToggle = document.getElementById('autoSkipErrorToggle');
         const btnPeek = document.getElementById('btnPeek');
@@ -378,9 +381,15 @@
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+        const TOLERANCE_CONFIG = {
+            strict: { minSim: 0.85, maxDist: 1, minLen: 4, autoNextRatio: 1.0, allowStem: false },
+            normal: { minSim: 0.62, maxDist: 2, minLen: 3, autoNextRatio: 0.8, allowStem: true },
+            loose:  { minSim: 0.48, maxDist: 3, minLen: 2, autoNextRatio: 0.65, allowStem: true }
+        };
+
         let currentSurahMeta = null, currentAyahList = [];
         let activeAyahIdx = 0, endAyahIdx = 0;
-        let ayahWordMaps = []; // status: 'pending' | 'revealed' | 'skipped'
+        let ayahWordMaps = [];
         let recognition = null, isRecording = false, manualStop = false, restartTimer = null;
         let accumulatedFinal = '', autoNextTimer = null, stallSkipTimer = null, isTransitioning = false;
         let consecutiveErrors = 0;
@@ -390,14 +399,59 @@
             statusBadge.className = 'status-badge' + (type ? ` ${type}` : '');
         }
 
-        function normalizeArabic(text) {
-            return text
+        function normalizeArabic(text, loose = false) {
+            let out = text
                 .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
                 .replace(/[أإآٱ]/g, 'ا')
                 .replace(/ة/g, 'ه')
                 .replace(/ى/g, 'ي')
+                .replace(/ؤ/g, 'و')
+                .replace(/ئ/g, 'ي')
                 .replace(/[^\u0621-\u064A\s]/g, '')
                 .trim();
+
+            if (loose) {
+                out = out
+                    .replace(/\bال/g, '')
+                    .replace(/و$/g, '')
+                    .replace(/ا$/g, '');
+            }
+            return out;
+        }
+
+        function levenshtein(a, b) {
+            const m = a.length, n = b.length;
+            if (!m) return n;
+            if (!n) return m;
+            const dp = Array.from({ length: m + 1 }, () => new Array(n + 1));
+            for (let i = 0; i <= m; i++) dp[i][0] = i;
+            for (let j = 0; j <= n; j++) dp[0][j] = j;
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                    dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+                }
+            }
+            return dp[m][n];
+        }
+
+        function isWordMatched(targetNorm, targetLoose, spokenWords, cfg) {
+            if (!targetNorm) return false;
+            return spokenWords.some(sw => {
+                if (sw === targetNorm) return true;
+                const swLoose = normalizeArabic(sw, true);
+                if (cfg.allowStem && targetLoose && swLoose === targetLoose) return true;
+                if (cfg.allowStem && targetNorm.length >= cfg.minLen && (sw.includes(targetNorm) || targetNorm.includes(sw))) return true;
+
+                const a = cfg.allowStem ? targetLoose : targetNorm;
+                const b = cfg.allowStem ? swLoose : sw;
+                const maxLen = Math.max(a.length, b.length);
+                if (maxLen < cfg.minLen) return false;
+
+                const dist = levenshtein(a, b);
+                const sim = 1 - dist / maxLen;
+                return dist <= cfg.maxDist && sim >= cfg.minSim;
+            });
         }
 
         function toArabicDigits(num) {
@@ -492,7 +546,8 @@
                         ayahIdx: aIdx,
                         wordIdx: wIdx,
                         raw,
-                        norm: normalizeArabic(raw),
+                        norm: normalizeArabic(raw, false),
+                        loose: normalizeArabic(raw, true),
                         status: 'pending'
                     });
 
@@ -553,32 +608,30 @@
             scorePercent.textContent = `${total ? Math.round(((revealed + skipped) / total) * 100) : 0}%`;
         }
 
-        function checkAyahCompletion(ayahIdx) {
+        function checkAyahThreshold(ayahIdx, cfg) {
             const words = ayahWordMaps.filter(w => w.ayahIdx === ayahIdx);
             if (!words.length) return false;
-            const done = words.every(w => w.status !== 'pending');
+            const doneCount = words.filter(w => w.status !== 'pending').length;
+            const ratio = doneCount / words.length;
             const badge = document.getElementById(`badge-${ayahIdx}`);
-            if (done && badge) {
+            if (doneCount === words.length && badge) {
                 const anySkipped = words.some(w => w.status === 'skipped');
                 badge.classList.add(anySkipped ? 'skipped' : 'done');
+                return true;
             }
-            return done;
+            return ratio >= cfg.autoNextRatio && doneCount >= Math.min(2, words.length);
         }
 
         function evaluateTranscript(spokenText) {
             transcriptBox.textContent = spokenText || '...';
-            const spokenWords = normalizeArabic(spokenText).split(/\s+/).filter(Boolean);
+            const cfg = TOLERANCE_CONFIG[toleranceSelect.value] || TOLERANCE_CONFIG.normal;
+            const spokenWords = normalizeArabic(spokenText, false).split(/\s+/).filter(Boolean);
             if (!spokenWords.length) return;
 
             let matchedAny = false;
             ayahWordMaps.forEach(item => {
                 if (item.ayahIdx !== activeAyahIdx || item.status !== 'pending') return;
-                const matched = spokenWords.some(sw =>
-                    sw === item.norm ||
-                    (item.norm.length >= 3 && sw.includes(item.norm)) ||
-                    (sw.length >= 3 && item.norm.includes(sw))
-                );
-                if (matched) {
+                if (isWordMatched(item.norm, item.loose, spokenWords, cfg)) {
                     item.status = 'revealed';
                     matchedAny = true;
                     const el = document.getElementById(`mw-${item.ayahIdx}-${item.wordIdx}`);
@@ -597,9 +650,19 @@
             highlightActiveAyah();
             updateStats();
 
-            if (autoNextToggle.checked && checkAyahCompletion(activeAyahIdx) && !isTransitioning) {
+            if (autoNextToggle.checked && checkAyahThreshold(activeAyahIdx, cfg) && !isTransitioning) {
                 clearTimeout(autoNextTimer);
-                autoNextTimer = setTimeout(() => advanceAyah(false), 900);
+                autoNextTimer = setTimeout(() => {
+                    ayahWordMaps.forEach(item => {
+                        if (item.ayahIdx === activeAyahIdx && item.status === 'pending') {
+                            item.status = 'skipped';
+                            const el = document.getElementById(`mw-${item.ayahIdx}-${item.wordIdx}`);
+                            if (el) { el.classList.remove('active'); el.classList.add('skipped'); }
+                        }
+                    });
+                    updateStats();
+                    advanceAyah(isRecording);
+                }, 1050);
             }
         }
 
@@ -615,10 +678,7 @@
                 if (item.ayahIdx === activeAyahIdx && item.status === 'pending') {
                     item.status = 'skipped';
                     const el = document.getElementById(`mw-${item.ayahIdx}-${item.wordIdx}`);
-                    if (el) {
-                        el.classList.remove('active');
-                        el.classList.add('skipped');
-                    }
+                    if (el) { el.classList.remove('active'); el.classList.add('skipped'); }
                 }
             });
 
