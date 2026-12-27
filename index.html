@@ -312,6 +312,7 @@ let consecutiveErrors = 0;
 
 let accumulatedFinal = "";
 let lastFinalDisplay = "";
+let processedFinalResults = new Set();
 
 /* =====================================================
    STATUS DAN NORMALISASI
@@ -961,47 +962,57 @@ function buildRecognition() {
     };
 
     // Menerima hasil transkripsi suara
-    rec.onresult = event => {
-        let interimText = "";
-        let newFinalText = "";
+    
+rec.onresult = event => {
+    let interimText = "";
+    let newFinalText = "";
 
-        for (
-            let i = event.resultIndex;
-            i < event.results.length;
-            i++
-        ) {
-            const result = event.results[i];
-            const transcript = result[0].transcript.trim();
+    for (
+        let i = event.resultIndex;
+        i < event.results.length;
+        i++
+    ) {
+        const result = event.results[i];
+        const transcript = result[0].transcript.trim();
 
-            if (!transcript) continue;
+        if (!transcript) continue;
 
-            if (result.isFinal) {
+        if (result.isFinal) {
+            // Identifikasi hasil final agar tidak diproses ulang.
+            const key = `${i}:${normalizeArabic(transcript)}`;
+
+            if (!processedFinalResults.has(key)) {
+                processedFinalResults.add(key);
+
                 newFinalText +=
                     (newFinalText ? " " : "") + transcript;
-            } else {
-                interimText +=
-                    (interimText ? " " : "") + transcript;
             }
+        } else {
+            interimText +=
+                (interimText ? " " : "") + transcript;
         }
+    }
 
-        // Proses hasil final hanya satu kali
-        if (newFinalText) {
-            accumulatedFinal +=
-                (accumulatedFinal ? " " : "") + newFinalText;
+    // Hanya hasil final yang diproses untuk membuka mushaf.
+    if (newFinalText) {
+        accumulatedFinal +=
+            (accumulatedFinal ? " " : "") + newFinalText;
 
-            lastFinalDisplay = accumulatedFinal;
+        lastFinalDisplay = accumulatedFinal;
 
-            processFinalTranscript(newFinalText);
-        }
+        processFinalTranscript(newFinalText);
+    }
 
-        const displayText = [
-            accumulatedFinal,
-            interimText
-        ].filter(Boolean).join(" ");
+    // Interim hanya ditampilkan, tidak diakumulasikan.
+    const displayText = [
+        accumulatedFinal,
+        interimText
+    ].filter(Boolean).join(" ");
 
-        transcriptBox.textContent =
-            displayText || "Mendengarkan...";
-    };
+    transcriptBox.textContent =
+        displayText || "Mendengarkan...";
+};
+
 
     rec.onerror = event => {
         const error = event.error || "unknown";
@@ -1110,6 +1121,7 @@ function startRecording() {
 
     manualStop = false;
     isRecording = true;
+    processedFinalResults.clear();
 
     try {
         recognition = buildRecognition();
